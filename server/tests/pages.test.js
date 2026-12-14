@@ -44,3 +44,36 @@ test('dashboard loads from API and session changes are persisted', async () => {
     assert.equal(doc.querySelector('#campaign-save-status').textContent, 'Salvo');
     dom.window.close();
 });
+
+test('browser API handles empty, malformed, offline and expired-session responses', async () => {
+    const dom = new JSDOM('', {
+        url: 'http://localhost/pages/login.html',
+        runScripts: 'outside-only',
+    });
+    const win = dom.window;
+    const response = (status, body, ok = status < 400) => ({
+        status,
+        ok,
+        headers: { get: () => null },
+        text: async () => body,
+    });
+
+    win.fetch = async () => response(204, '');
+    win.eval(fs.readFileSync(path.join(root, 'scripts/api.js'), 'utf8'));
+    assert.deepEqual(Object.keys(await win.apiRequest('/empty')), []);
+
+    win.fetch = async () => response(200, '<html>not json</html>');
+    await assert.rejects(win.apiRequest('/malformed'), error => error.code === 'INVALID_RESPONSE');
+
+    win.fetch = async () => { throw new Error('offline'); };
+    await assert.rejects(win.apiRequest('/offline'), error => error.code === 'NETWORK_ERROR');
+
+    win.localStorage.setItem('nythra_token', 'expired');
+    let sessionExpired = false;
+    win.addEventListener('nythra:session-expired', () => { sessionExpired = true; });
+    win.fetch = async () => response(401, '{"mensagem":"Sessão expirada."}', false);
+    await assert.rejects(win.apiRequest('/me'), error => error.status === 401);
+    assert.equal(win.localStorage.getItem('nythra_token'), null);
+    assert.equal(sessionExpired, true);
+    dom.window.close();
+});

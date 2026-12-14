@@ -2,6 +2,31 @@
 
 Plataforma de fichas de RPG com frontend HTML/CSS/JavaScript e API Express/PostgreSQL.
 
+## Tecnologias e funcionalidades
+
+- HTML5, CSS3 e JavaScript sem framework no frontend.
+- Node.js, Express 5 e PostgreSQL no backend; bcrypt para senhas, JWT para sessões e Nodemailer para confirmação de e-mail.
+- Cadastro, login, confirmação de e-mail e fichas pessoais de Ordem Paranormal.
+- Campanhas do mestre, sessões, mapas, notas, combates e vínculos de jogadores.
+- Salvamento automático da ficha com rascunho local para recuperação quando a sincronização falha.
+
+O inventário da ficha ainda é um estado vazio de interface. Outros sistemas de RPG também não estão implementados.
+
+## Estrutura
+
+```text
+assets/                 Identidade visual e imagens
+pages/                  Páginas HTML
+scripts/                API do navegador e lógica das páginas
+scripts/systems/        Regras e rolagens por sistema de RPG
+styles/                 Estilos globais, componentes e páginas
+server/config/          Validação de ambiente e CORS
+server/middleware/      Autenticação, rate limit e erros HTTP
+server/migrations/      Migrações SQL versionadas
+server/tests/            Testes de API e interface
+server/server.js         Rotas e inicialização da API
+```
+
 ## Estado atual
 
 - Contas e fichas pessoais persistidas no PostgreSQL, com senha protegida por bcrypt e autenticação JWT.
@@ -21,7 +46,7 @@ npm ci
 cp .env.example .env
 ```
 
-Preencha `DB_*`, `JWT_SECRET` (segredo longo e aleatório), `FRONTEND_URL` e as variáveis SMTP no `.env`. `FRONTEND_URL` deve ser a URL da raiz do frontend, incluindo o caminho do projeto se houver, por exemplo `http://127.0.0.1:5500/`. Em produção use HTTPS. Não publique o `.env`.
+Preencha `DB_*`, `JWT_SECRET` (segredo aleatório com pelo menos 32 caracteres), `FRONTEND_URL` e as variáveis SMTP no `.env`. `NODE_ENV` aceita `development`, `test` ou `production`. `FRONTEND_URL` deve conter a origem do frontend; para mais de uma origem, separe as URLs por vírgula. Em produção use HTTPS. Não publique o `.env`.
 
 Execute no diretório `server`:
 
@@ -30,9 +55,22 @@ npm run migrate
 npm start
 ```
 
-A migração cria as tabelas em um banco vazio ou acrescenta as tabelas/coluna necessárias a um banco existente. Pode ser repetida. Preserva os dados e o tipo de ID de contas existentes (UUID ou inteiro). Não cria o banco PostgreSQL em si; ele deve existir conforme `DB_NAME`.
+O comando aplica em ordem as migrações SQL ainda não registradas na tabela `nythra_schema_migrations`. A migração inicial cria as tabelas necessárias em um banco vazio ou acrescenta estruturas compatíveis a um banco existente. Preserva os dados e o tipo de ID de contas existentes (UUID ou inteiro). Não cria o banco PostgreSQL em si; ele deve existir conforme `DB_NAME`.
 
-Abra a raiz do projeto com Live Server ou outro servidor HTTP. O frontend usa `http://localhost:3000` como API; para outra URL configure `window.NYTHRA_API_URL` antes de carregar `scripts/api.js`.
+Abra a raiz do projeto com Live Server ou outro servidor HTTP. Em desenvolvimento local o frontend usa a API em `http://localhost:3000`. Em produção, o padrão é a mesma origem do frontend; se a API estiver em outro domínio, defina `window.NYTHRA_API_URL` antes de carregar `scripts/api.js` e inclua a origem do frontend em `FRONTEND_URL`. O CORS não aceita origens arbitrárias.
+
+O servidor valida as variáveis obrigatórias antes de abrir a porta. O arquivo `server/.env.example` contém somente valores ilustrativos; substitua-os antes de executar o serviço.
+
+### API disponível
+
+- `POST /api/users`, `POST /api/login`, `GET /api/me`
+- `POST /api/email/verify`, `POST /api/email/resend`
+- `GET`, `POST /api/sheets`; `GET`, `PUT`, `DELETE /api/sheets/:id`
+- `GET`, `POST /api/campaigns`; `GET`, `PUT /api/campaigns/:campaignId`
+- `POST /api/campaigns/:campaignId/players`; `DELETE /api/campaigns/:campaignId/players/:userId`
+- `GET /api/test` verifica a conexão com o banco.
+
+As chamadas do navegador usam JWT no cabeçalho Authorization armazenado no LocalStorage. A migração para cookies HttpOnly ainda não foi aplicada; ela exige uma mudança coordenada de login, logout, CORS e proteção contra CSRF.
 
 ### Envio de e-mail
 
@@ -66,3 +104,10 @@ Os testes usam PostgreSQL embarcado via PGlite e DOM via jsdom, sem precisar do 
 ## Limites desta etapa
 
 O acesso do jogador ainda se resume à listagem do vínculo: não há portal compartilhado de campanha ou compartilhamento de fichas. Mapas são armazenados como imagens em JSON, com limite de 12 MB por requisição. Edições simultâneas do escudo em duas abas usam a última gravação, sem resolução de conflitos. A importação local depende do registro do navegador e não é uma migração global de dados.
+
+## Planejado
+
+- Suporte modular a outros sistemas de RPG, sem misturar regras entre eles.
+- Portal de campanha compartilhado e acesso controlado às fichas dos jogadores.
+- Autenticação por cookie HttpOnly com proteção CSRF, após uma migração coordenada do frontend e da API.
+- Inventário e demais áreas de ficha que hoje aparecem como estados vazios.

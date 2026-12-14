@@ -30,6 +30,18 @@ async function verifyAndLogin(user) {
     user.auth = (await request(app).post('/api/login').send({ email: user.email, password }).expect(200)).body.token;
 }
 const auth = user => ({ Authorization: `Bearer ${user.auth}` });
+test('CORS permits configured local frontend origins and rejects unknown origins', async () => {
+    const allowed = await request(app)
+        .get('/')
+        .set('Origin', 'http://127.0.0.1:5500')
+        .expect(200);
+    assert.equal(allowed.headers['access-control-allow-origin'], 'http://127.0.0.1:5500');
+    await request(app)
+        .get('/')
+        .set('Origin', 'https://untrusted.invalid')
+        .expect(403);
+});
+
 before(async () => {
     const sql = fs.readFileSync(path.join(__dirname, '../migrations/001_accounts_campaigns.sql'), 'utf8');
     await database.exec(sql);

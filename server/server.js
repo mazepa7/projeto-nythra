@@ -2,6 +2,8 @@ const express = require("express");
 
 const cors = require("cors");
 
+const { validateEnv, getAllowedOrigins } = require('./config/env');
+
 const bcrypt = require("bcrypt");
 
 const jwt = require("jsonwebtoken");
@@ -10,7 +12,9 @@ const db = require("./db");
 
 const { randomInt, createHmac, timingSafeEqual } = require('node:crypto');
 
-const { rateLimit } = require('express-rate-limit');
+const authLimiter = require('./middleware/rateLimitMiddleware');
+const errorMiddleware = require('./middleware/errorMiddleware');
+const createAuthMiddleware = require('./middleware/authMiddleware');
 
 const sendVerification = require('./mail');
 
@@ -79,81 +83,33 @@ async function issueVerification(user) {
 
 const app = express();
 
-app.use(cors());
+const allowedOrigins = getAllowedOrigins();
+app.use(cors({
+    origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+        const error = new Error('Origem não autorizada pelo CORS.');
+        error.status = 403;
+        return callback(error);
+    },
+    exposedHeaders: ['Retry-After'],
+}));
 
 app.use(express.json({ limit: '12mb' }));
-
-const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30,
-
-    message: { sucesso: false, mensagem: 'Muitas tentativas. Aguarde 15 minutos.' } });
+app.use((req, res, next) => {
+    if (req.body === undefined) req.body = {};
+    next();
+});
 
 app.use(['/api/users', '/api/login', '/api/email'], authLimiter);
 
-async function autenticarToken(req, res, next) {
-
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader) {
-
-        return res.status(401).json({
-
-            sucesso: false,
-
-            mensagem: "Token não fornecido."
-
-        });
-
+app.param('id', (req, res, next, id) => {
+    if (!uuidValid(id)) {
+        return res.status(400).json({ sucesso: false, mensagem: 'ID da ficha inválido.' });
     }
+    return next();
+});
 
-    const partes = authHeader.split(" ");
-
-    if (partes.length !== 2 || partes[0] !== "Bearer") {
-
-        return res.status(401).json({
-
-            sucesso: false,
-
-            mensagem: "Formato de token inválido."
-
-        });
-
-    }
-
-    const token = partes[1];
-
-    try {
-
-        const dados = jwt.verify(
-
-            token,
-
-            process.env.JWT_SECRET
-
-        );
-
-        const result = await db.query('SELECT email_verified_at FROM users WHERE id = $1', [dados.userId]);
-
-        if (!result.rows[0]?.email_verified_at) return res.status(403).json({ sucesso: false, mensagem: 'Confirme seu e-mail antes de continuar.' });
-
-        req.usuario = dados;
-
-        next();
-
-    } catch (erro) {
-
-        return res.status(401).json({
-
-            sucesso: false,
-
-            mensagem: "Token inválido ou expirado."
-
-        });
-
-    }
-
-}
-
-const PORT = process.env.PORT || 3000;
+const autenticarToken = createAuthMiddleware(db);
 
 app.get("/", (req, res) => {
 
@@ -529,13 +485,15 @@ app.post("/api/sheets", autenticarToken, async (req, res) => {
 
         const { system, name, sheetData } = req.body;
 
-        if (!system || !name) {
+        if (typeof system !== 'string' || !/^[a-z0-9_-]{1,40}$/i.test(system.trim()) ||
+            typeof name !== 'string' ||
+            (sheetData !== undefined && (!sheetData || typeof sheetData !== 'object' || Array.isArray(sheetData)))) {
 
             return res.status(400).json({
 
                 sucesso: false,
 
-                mensagem: "Sistema e nome do personagem são obrigatórios."
+                mensagem: "Informe um sistema, um nome e dados de ficha válidos."
 
             });
 
@@ -597,7 +555,7 @@ app.post("/api/sheets", autenticarToken, async (req, res) => {
 
                 name.trim(),
 
-                sheetData || {}
+                sheetData ?? {}
 
             ]
 
@@ -775,7 +733,7 @@ app.put("/api/sheets/:id", autenticarToken, async (req, res) => {
 
         const { name, sheetData } = req.body;
 
-        if (!name || !sheetData) {
+        if (typeof name !== 'string' || !sheetData || typeof sheetData !== 'object' || Array.isArray(sheetData)) {
 
             return res.status(400).json({
 
@@ -1157,22 +1115,14 @@ app.delete('/api/campaigns/:campaignId/players/:userId', ownerOnly, async (req, 
 
 });
 
-app.use((error, req, res, next) => {
-
-    console.error('Falha na requisição:', error.message);
-
-    res.status(error.status || 500).json({ sucesso: false, mensagem: 'Não foi possível concluir a solicitação.' });
-
-});
+app.use(errorMiddleware);
 
 if (require.main === module) {
-    if (!process.env.JWT_SECRET) {
-        throw new Error("Configure JWT_SECRET antes de iniciar.");
-    }
+    const { port } = validateEnv();
 
-    app.listen(PORT, () => {
+    app.listen(port, () => {
         console.log(
-            `Servidor Nythra rodando em http://localhost:${PORT}`
+            `Servidor Nythra iniciado na porta ${port}.`
         );
     });
 }

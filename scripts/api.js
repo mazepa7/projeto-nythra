@@ -1,4 +1,8 @@
-const API_URL = window.NYTHRA_API_URL || "http://localhost:3000";
+const localHost = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+const defaultApiUrl = localHost && window.location.port !== "3000"
+    ? "http://localhost:3000"
+    : window.location.origin;
+const API_URL = String(window.NYTHRA_API_URL || defaultApiUrl).replace(/\/+$/, "");
 
 // TOKEN
 function salvarToken(token) {
@@ -14,30 +18,52 @@ function removerToken() {
 // Requisições da API. Os erros mantêm o status para a interface tratar 429.
 async function apiRequest(path, options = {}) {
     const token = pegarToken();
-    const response = await fetch(`${API_URL}/api${path}`, {
-        ...options,
-        headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            ...options.headers
-        }
-    });
+    let response;
+    try {
+        const headers = { ...(options.headers || {}) };
+        const hasHeader = name => Object.keys(headers).some(key => key.toLowerCase() === name.toLowerCase());
+        if (options.body !== undefined && !hasHeader("Content-Type")) headers["Content-Type"] = "application/json";
+        if (token && !hasHeader("Authorization")) headers.Authorization = `Bearer ${token}`;
+        response = await fetch(`${API_URL}/api${path}`, { ...options, headers });
+    } catch (cause) {
+        const error = new Error("Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.");
+        error.status = 0;
+        error.code = "NETWORK_ERROR";
+        error.cause = cause;
+        throw error;
+    }
+
     let data;
     try {
-        data = await response.json();
-    } catch {
-        const error = new Error("O servidor retornou uma resposta inesperada. Tente novamente.");
+        if (response.status === 204 || response.headers?.get?.("Content-Length") === "0") {
+            data = null;
+        } else if (typeof response.text === "function") {
+            const body = await response.text();
+            data = body.trim() ? JSON.parse(body) : null;
+        } else {
+            data = await response.json();
+        }
+    } catch (cause) {
+        const error = new Error("O servidor retornou uma resposta inválida. Tente novamente.");
         error.status = response.status;
+        error.code = "INVALID_RESPONSE";
+        error.cause = cause;
         throw error;
     }
     if (!response.ok) {
-        const error = new Error(data.mensagem || "Não foi possível concluir a solicitação.");
+        const error = new Error(data?.mensagem || (response.status >= 500
+            ? "O servidor encontrou um problema. Tente novamente em instantes."
+            : "Não foi possível concluir a solicitação."));
         error.status = response.status;
-        const retryAfter = Number(response.headers.get("Retry-After"));
+        const retryAfter = Number(response.headers?.get?.("Retry-After"));
         error.retryAfter = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null;
+        if (response.status === 401 && token) {
+            removerToken();
+            window.dispatchEvent(new CustomEvent("nythra:session-expired"));
+        }
         throw error;
     }
-    return data;
+    return data ?? {};
 }
 
 // CADASTRO E CONFIRMAÇÃO

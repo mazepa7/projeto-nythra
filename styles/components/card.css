@@ -9,9 +9,9 @@
     background: var(--card);
 
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
 
-    padding: 24px;
+    padding: var(--space-md);
 
     transition: .25s;
 }
@@ -33,18 +33,13 @@
     width: 100%;
     min-height: 430px;
 
-    padding: 32px;
+    padding: var(--space-lg);
 
-    border-radius: 24px;
+    border-radius: var(--radius-card);
 
-    background:
-        linear-gradient(
-            145deg,
-            rgba(255, 255, 255, .08),
-            rgba(255, 255, 255, .03)
-        );
+    background: var(--glass-background);
 
-    border: 1px solid rgba(255, 255, 255, .12);
+    border: 1px solid var(--glass-border);
 
     backdrop-filter: blur(20px);
 
@@ -80,10 +75,9 @@
 .role-card:hover {
     transform: translateY(-7px);
 
-    border-color: rgba(139, 92, 246, .45);
+    border-color: var(--card-hover-border);
 
-    box-shadow:
-        0 20px 60px rgba(139, 92, 246, .12);
+    box-shadow: var(--card-hover-shadow);
 }
 
 
@@ -129,9 +123,9 @@
 
     border-radius: 17px;
 
-    background: rgba(139, 92, 246, .15);
+    background: var(--icon-background);
 
-    border: 1px solid rgba(139, 92, 246, .35);
+    border: 1px solid var(--icon-border);
 
     font-size: 27px;
 }
@@ -144,7 +138,7 @@
 
     line-height: 1.6;
 
-    margin-bottom: 24px;
+    margin-bottom: var(--space-md);
 }
 
 

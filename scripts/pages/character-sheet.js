@@ -2,25 +2,7 @@
 // CONFIGURAÇÃO
 // ==============================
 
-const classRules = {
-    Combatente: {
-        pv: [20, 4],
-        pe: [2, 2],
-        san: [12, 3]
-    },
-
-    Especialista: {
-        pv: [16, 3],
-        pe: [3, 3],
-        san: [16, 4]
-    },
-
-    Ocultista: {
-        pv: [12, 2],
-        pe: [4, 4],
-        san: [20, 5]
-    }
-};
+const classRules = window.NythraOrdemParanormalRules;
 
 
 const fields =
@@ -61,6 +43,9 @@ let saving = false;
 let pendingSave = false;
 
 let sheetLoaded = false;
+let editRevision = 0;
+
+const draftStorageKey = sheetId ? `nythra_sheet_draft_${sheetId}` : null;
 
 
 // ==============================
@@ -170,18 +155,26 @@ async function inicializarFicha() {
         }
 
 
-        preencherFicha(
-            ficha
-            );
+        let fichaParaExibir = ficha;
+        const draft = leerRascunhoLocal();
+        if (draft && draft.savedAt > Date.parse(ficha.updated_at || 0)) {
+            fichaParaExibir = { ...ficha, name: draft.name, sheet_data: draft.sheetData };
+        }
+
+        preencherFicha(fichaParaExibir);
         updateCalculatedFields();
 
 
         sheetLoaded = true;
 
 
-        alterarStatus(
-            "Alterações salvas"
-        );
+        if (fichaParaExibir !== ficha) {
+            editRevision += 1;
+            alterarStatus("Rascunho local recuperado — aguardando sincronização");
+            agendarSalvamento(100);
+        } else {
+            alterarStatus("Alterações salvas");
+        }
 
 
     } catch (erro) {
@@ -1829,6 +1822,9 @@ function agendarSalvamento(
         "Alterações não salvas"
     );
 
+    editRevision += 1;
+    guardarRascunhoLocal();
+
 
     clearTimeout(
         saveTimer
@@ -1866,6 +1862,8 @@ async function salvarFichaNoBanco() {
 
     saving = true;
 
+    const savingRevision = editRevision;
+
 
     alterarStatus(
         "Salvando..."
@@ -1886,6 +1884,8 @@ async function salvarFichaNoBanco() {
         const sheetData =
             coletarDadosDaFicha();
 
+        guardarRascunhoLocal({ name: nome, sheetData, savedAt: Date.now() });
+
 
         await salvarFicha(
             sheetId,
@@ -1894,9 +1894,13 @@ async function salvarFichaNoBanco() {
         );
 
 
-        alterarStatus(
-            "Alterações salvas"
-        );
+        if (savingRevision === editRevision) {
+            try { localStorage.removeItem(draftStorageKey); } catch { /* armazenamento local indisponível */ }
+            alterarStatus("Alterações salvas");
+        } else {
+            pendingSave = true;
+            alterarStatus("Sincronizando alterações recentes...");
+        }
 
 
     } catch (erro) {
@@ -1907,9 +1911,7 @@ async function salvarFichaNoBanco() {
         );
 
 
-        alterarStatus(
-            "Erro ao salvar"
-        );
+        alterarStatus("Falha ao salvar — alterações mantidas neste navegador");
 
 
     } finally {
@@ -1927,6 +1929,31 @@ async function salvarFichaNoBanco() {
 
     }
 
+}
+
+function leerRascunhoLocal() {
+    if (!draftStorageKey) return null;
+    try {
+        const value = JSON.parse(localStorage.getItem(draftStorageKey) || "null");
+        if (!value || typeof value.name !== "string" || !value.sheetData ||
+            typeof value.sheetData !== "object" || !Number.isFinite(value.savedAt)) return null;
+        return value;
+    } catch {
+        return null;
+    }
+}
+
+function guardarRascunhoLocal(snapshot = null) {
+    if (!draftStorageKey) return;
+    try {
+        localStorage.setItem(draftStorageKey, JSON.stringify(snapshot || {
+            name: get("agent-name")?.value?.trim() || "Sem nome",
+            sheetData: coletarDadosDaFicha(),
+            savedAt: Date.now(),
+        }));
+    } catch (error) {
+        console.warn("Não foi possível guardar o rascunho local da ficha.", error);
+    }
 }
 
 
@@ -2031,41 +2058,6 @@ let rollResultTimer = null;
 // ROLAR D20
 // ==============================
 
-function rollD20() {
-
-    return Math.floor(
-        Math.random() * 20
-    ) + 1;
-
-}
-
-function rollAttributeDice(attributeValue) {
-    const hasPenalty = attributeValue <= 0;
-
-    const diceAmount = hasPenalty
-        ? 2
-        : attributeValue;
-
-    const rolls = [];
-
-    for (let i = 0; i < diceAmount; i++) {
-        rolls.push(
-            rollD20()
-        );
-    }
-
-    const selectedRoll = hasPenalty
-        ? Math.min(...rolls)
-        : Math.max(...rolls);
-
-    return {
-        rolls,
-        selectedRoll,
-        hasPenalty
-    };
-}
-
-
 // ==============================
 // ROLAR PERÍCIA
 // ==============================
@@ -2130,7 +2122,7 @@ function rollSkill(button) {
     // valor do atributo = quantidade de d20
 
     const rollData =
-    rollAttributeDice(
+    window.NythraOrdemParanormalDice.rollAttributeDice(
         attributeValue
     );
 
@@ -2157,7 +2149,7 @@ function rollAttribute(attribute) {
         numberValue(attribute);
 
     const rollData =
-        rollAttributeDice(
+        window.NythraOrdemParanormalDice.rollAttributeDice(
             attributeValue
         );
 

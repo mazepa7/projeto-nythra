@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Ficha interativa de Ordem Paranormal no Nythra." />
-    <title>Ficha de agente | Nythra</title>
+    <title>Ficha de personagem | Nythra</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -33,9 +33,9 @@
 
     <main class="sheet container">
       <section class="agent-header" aria-labelledby="agent-name-label">
-        <div class="agent-mark" aria-hidden="true">OP</div>
+        <div class="agent-mark" aria-hidden="true">✦</div>
         <div class="agent-identity">
-          <p class="eyebrow">Ficha de agente · Ordem Paranormal</p>
+          <p class="eyebrow">Ficha de personagem</p>
           <label id="agent-name-label" class="sr-only" for="agent-name">Nome do personagem</label>
           <input id="agent-name" class="agent-name-input" type="text" value="Novo agente" maxlength="50" />
           <div class="agent-details">
@@ -76,7 +76,7 @@
       <div class="sheet-layout">
         <aside class="sheet-sidebar">
           <section class="sheet-card attributes-card" aria-labelledby="attributes-title">
-            <div class="section-heading"><p class="eyebrow">Base</p><h2 id="attributes-title">Atributos</h2></div>
+            <div class="section-heading"><h2 id="attributes-title">Atributos</h2></div>
             <div class="attributes-list">
               <label class="attribute" data-roll-attribute="agi"><span><b>AGI</b> Agilidade</span><input id="agi" data-field="agi" type="number" min="0" max="5" value="1" /></label>
 <label class="attribute" data-roll-attribute="for"><span><b>FOR</b> Força</span><input id="for" data-field="for" type="number" min="0" max="5" value="1" /></label>
@@ -178,7 +178,6 @@
 <section class="sheet-card details-card" aria-labelledby="details-title">
   <div class="details-card-header">
     <div class="section-heading">
-      <p class="eyebrow">Ficha</p>
       <h2 id="details-title">Detalhes da ficha</h2>
       <p>Informações adicionais sobre o personagem e inventário</p>
     </div>
@@ -294,7 +293,6 @@
           <section class="sheet-card skills-card" aria-labelledby="skills-title">
   <div class="details-card-header">
     <div class="section-heading">
-      <p class="eyebrow">Perícias</p>
       <h2 id="skills-title">Testes de perícia</h2>
       <p>
         Clique em uma perícia para realizar o teste. Altere o atributo
@@ -716,8 +714,8 @@
     <div class="combat-panels">
 
         <!-- HABILIDADES -->
-        <div>
-  <class="combat-panel active"
+        <div
+  class="combat-panel active"
   data-combat-panel="abilities"
   role="tabpanel">
   <div id="abilities-list" class="abilities-list"></div>
@@ -836,6 +834,8 @@
       </div>
     </main>
   <script src="../scripts/api.js"></script>
+  <script src="../scripts/systems/ordem-paranormal/rules.js"></script>
+  <script src="../scripts/systems/ordem-paranormal/dice.js"></script>
   <script src="../scripts/pages/character-sheet.js"></script>
   </body>
 </html>

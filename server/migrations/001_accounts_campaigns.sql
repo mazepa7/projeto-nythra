@@ -35,4 +35,6 @@ END $migration$;
 ALTER TABLE email_verifications ADD COLUMN IF NOT EXISTS attempts INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE email_verifications ADD COLUMN IF NOT EXISTS verification_type TEXT NOT NULL DEFAULT 'link';
 CREATE INDEX IF NOT EXISTS campaign_players_user_idx ON campaign_players(user_id);
+CREATE INDEX IF NOT EXISTS character_sheets_user_updated_idx ON character_sheets(user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS campaigns_owner_created_idx ON campaigns(owner_id, created_at DESC);
 COMMIT;

@@ -30,3 +30,16 @@ test('migration preserves existing integer user IDs and accounts', async () => {
         await db.query('INSERT INTO campaign_players(campaign_id,user_id) VALUES ($1,1)', [campaign.rows[0].id]);
     } finally { await db.close(); }
 });
+
+test('migration runner records versions and skips already applied files', async () => {
+    const db = new PGlite();
+    try {
+        const runMigrations = require('../migrate');
+        const firstRun = await runMigrations(db);
+        const secondRun = await runMigrations(db);
+        assert.deepEqual(firstRun, ['001_accounts_campaigns.sql']);
+        assert.deepEqual(secondRun, []);
+        const recorded = await db.query('SELECT migration FROM nythra_schema_migrations');
+        assert.deepEqual(recorded.rows.map(row => row.migration), ['001_accounts_campaigns.sql']);
+    } finally { await db.close(); }
+});

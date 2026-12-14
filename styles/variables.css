@@ -21,6 +21,22 @@
 
     --border: #263243;
 
+    /* Valores da home atual; extraídos sem alterar a paleta ou a cascata. */
+    --page-background:
+        radial-gradient(circle at top, rgba(110, 123, 255, .15), transparent 35%),
+        var(--background);
+    --control-background: rgba(255, 255, 255, 0.06);
+    --glass-background:
+        linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03));
+    --glass-border: rgba(255, 255, 255, .12);
+    --card-hover-border: rgba(139, 92, 246, .45);
+    --card-hover-shadow: 0 20px 60px rgba(139, 92, 246, .12);
+    --icon-background: rgba(139, 92, 246, .15);
+    --icon-border: rgba(139, 92, 246, .35);
+    --button-hover-shadow:
+        0 0 18px rgba(110, 123, 255, 0.35),
+        0 8px 30px rgba(110, 123, 255, 0.20);
+
 
     /* =========================
        FONT
@@ -37,6 +53,11 @@
     --radius-md: 12px;
     --radius-lg: 16px;
     --radius-xl: 20px;
+    --radius-card: 24px;
+
+    /* Espaçamentos já compartilhados pelos componentes da home. */
+    --space-md: 24px;
+    --space-lg: 32px;
 
 
     /* =========================
